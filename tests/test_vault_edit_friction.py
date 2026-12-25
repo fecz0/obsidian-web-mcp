@@ -29,7 +29,7 @@ def _vault_edit_input_schema() -> dict:
     async def _collect() -> dict:
         for tool in await mcp.list_tools():
             if tool.name == "vault_edit":
-                return tool.inputSchema
+                return tool.input_schema
         raise AssertionError("vault_edit tool not registered")
 
     return asyncio.run(_collect())

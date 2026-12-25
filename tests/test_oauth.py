@@ -1,6 +1,6 @@
 """Tests for the OAuth authorization flow and its login gate (issues #8 / #29).
 
-These drive the OAuth routes directly (no FastMCP needed) via Starlette's
+These drive the OAuth routes directly (no MCPServer needed) via Starlette's
 TestClient. The headline test is `test_exploit_is_closed`: the exact
 unauthenticated attack from the bug reports must no longer yield a token.
 """

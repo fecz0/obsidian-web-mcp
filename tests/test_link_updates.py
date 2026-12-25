@@ -466,9 +466,7 @@ def test_dry_run_reaches_the_registered_tool(linked_vault):
     result = asyncio.run(
         server.mcp.call_tool("vault_move", {"source": "target.md", "destination": "renamed.md", "dry_run": True})
     )
-    if isinstance(result, tuple):
-        result = result[0]
-    result = json.loads("".join(getattr(block, "text", "") for block in result))
+    result = json.loads("".join(getattr(block, "text", "") for block in result.content))
 
     assert result["dry_run"] is True
     assert "linker.md" in result["links"]["diffs"]

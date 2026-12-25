@@ -155,9 +155,7 @@ def test_vault_list_tool_surfaces_permission_error(vault_dir, monkeypatch):
     monkeypatch.setattr(Path, "iterdir", denied_at_root)
 
     result = asyncio.run(server.mcp.call_tool("vault_list", {"path": ""}))
-    if isinstance(result, tuple):
-        result = result[0]
-    answer = json.loads("".join(getattr(block, "text", "") for block in result))
+    answer = json.loads("".join(getattr(block, "text", "") for block in result.content))
 
     assert "items" not in answer, f"an unreadable vault was reported as a listing: {answer}"
     assert answer.get("error") == "Permission denied listing directory: the vault root", answer
@@ -186,9 +184,7 @@ def test_vault_list_tool_names_unreadable_subfolder(vault_dir, monkeypatch):
 
     def call(depth):
         result = asyncio.run(server.mcp.call_tool("vault_list", {"path": "", "depth": depth}))
-        if isinstance(result, tuple):
-            result = result[0]
-        return json.loads("".join(getattr(block, "text", "") for block in result))
+        return json.loads("".join(getattr(block, "text", "") for block in result.content))
 
     deep = call(2)
     assert "items" not in deep, deep

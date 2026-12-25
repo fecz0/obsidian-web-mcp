@@ -14,7 +14,7 @@ import asyncio
 import json
 
 import pytest
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 
 from obsidian_vault_mcp import config, context, server, write_events
 
@@ -32,9 +32,7 @@ APPLIED_KEYS = ["path", "changed", "dry_run", "diff", "edits_applied", "replacem
 
 def call_tool(name: str, arguments: dict) -> dict:
     result = asyncio.run(server.mcp.call_tool(name, arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    return json.loads("".join(getattr(block, "text", "") for block in result))
+    return json.loads("".join(getattr(block, "text", "") for block in result.content))
 
 
 def edit(path: str, edits: list[dict], **flags) -> dict:
@@ -168,7 +166,7 @@ def test_a_value_that_is_not_a_boolean_is_refused(note, value):
 
 def test_the_flag_is_in_the_tool_schema_as_a_boolean_defaulting_to_true(vault_dir):
     tool = next(t for t in asyncio.run(server.mcp.list_tools()) if t.name == "vault_edit")
-    schema = tool.inputSchema
+    schema = tool.input_schema
 
     assert schema["properties"]["include_diff"]["type"] == "boolean"
     assert schema["properties"]["include_diff"]["default"] is True

@@ -68,7 +68,7 @@ class Extension:
     """
 
     def register_tools(self, mcp) -> None:  # noqa: D401
-        """Register additional MCP tools on the FastMCP instance."""
+        """Register additional MCP tools on the MCPServer instance."""
 
     def before_indexes_start(self, frontmatter_index: "FrontmatterIndex") -> None:
         """Prepare before the frontmatter index is built and starts watching."""

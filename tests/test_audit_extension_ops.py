@@ -5,7 +5,7 @@ ship with, so an extension's tools stayed out of the log however the operator co
 it, and each extension had to re-implement the wrapper around its writes by hand.
 
 The tools here are registered the way an extension registers them: an Extension whose
-register_tools adds @mcp.tool functions, called through the FastMCP registration a client
+register_tools adds @mcp.tool functions, called through the MCPServer registration a client
 reaches. Each case is paired with its negative control: the same tool without
 register_audit_operation, which must leave no record.
 """
@@ -76,9 +76,7 @@ def audit_log(vault_dir, tmp_path, monkeypatch):
 
 def call_tool(name: str, arguments: dict) -> dict:
     result = asyncio.run(server.mcp.call_tool(name, arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    return json.loads("".join(getattr(block, "text", "") for block in result))
+    return json.loads("".join(getattr(block, "text", "") for block in result.content))
 
 
 # --- mutations ------------------------------------------------------------------------

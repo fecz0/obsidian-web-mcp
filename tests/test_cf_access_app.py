@@ -27,9 +27,6 @@ def cf_app(monkeypatch, tmp_path):
     monkeypatch.setattr(cf_access, "verify_access_token", fake_verify)
     # Context-managed so the lifespan runs: the MCP session manager the transport
     # needs is started there, and the initialize test below exercises it for real.
-    # The shared FastMCP instance caches its session manager, whose run() is
-    # once-per-instance -- reset it so every test gets a startable manager.
-    monkeypatch.setattr(server.mcp, "_session_manager", None)
     # base_url on loopback: the transport's DNS-rebinding protection 421s the
     # default "testserver" host before the initialize request could reach it.
     with TestClient(

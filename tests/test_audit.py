@@ -1,7 +1,7 @@
 """Tests for the append-only JSONL audit log (VAULT_AUDIT_LOG_PATH).
 
 The vault_dir fixture (conftest) points the server at a temp vault. These tests drive the
-server-level tool functions directly -- the same callables FastMCP registers -- so the
+server-level tool functions directly -- the same callables MCPServer registers -- so the
 _run_audited wrapper is exercised end to end. The bearer middleware is not in the loop
 here, so the authenticated principal is bound manually via context.set_request_context.
 """

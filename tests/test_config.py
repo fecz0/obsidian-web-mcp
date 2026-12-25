@@ -35,7 +35,7 @@ def test_server_appends_to_loopback_defaults(monkeypatch):
     server_module = importlib.import_module("obsidian_vault_mcp.server")
     importlib.reload(server_module)
     try:
-        hosts = server_module.mcp.settings.transport_security.allowed_hosts
+        hosts = server_module.transport_security.allowed_hosts
         assert "127.0.0.1:*" in hosts
         assert "localhost:*" in hosts
         assert "[::1]:*" in hosts

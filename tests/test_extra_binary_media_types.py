@@ -30,9 +30,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(64))
 
 def call_tool(name: str, arguments: dict) -> dict:
     result = asyncio.run(server.mcp.call_tool(name, arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    return json.loads("".join(getattr(block, "text", "") for block in result))
+    return json.loads("".join(getattr(block, "text", "") for block in result.content))
 
 
 def write_binary(path: str, media_type: str, data: bytes) -> dict:

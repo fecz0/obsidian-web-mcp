@@ -355,7 +355,7 @@ def run_audited(operation: str, func, **context) -> str:
     deployment that turns the log on.
 
     A read-only caller never gets here for anything but a read: every MCP tool call is
-    checked at dispatch first (server.AccessCheckedFastMCP).
+    checked at dispatch first (server.AccessCheckedMCPServer).
     """
     if not should_audit_operation(operation):
         return _call_synchronously(operation, func)

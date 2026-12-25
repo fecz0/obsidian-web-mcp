@@ -45,9 +45,7 @@ def download_env(vault_dir, tmp_path, monkeypatch):
 def call_tool(**arguments) -> dict:
     """The registered MCP tool, as a client calls it."""
     result = asyncio.run(server.mcp.call_tool("vault_request_download_url", arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    return json.loads("".join(getattr(block, "text", "") for block in result))
+    return json.loads("".join(getattr(block, "text", "") for block in result.content))
 
 
 def request_url(path="bilder/scan.png", **arguments) -> dict:

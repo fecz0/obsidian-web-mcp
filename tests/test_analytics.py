@@ -217,7 +217,7 @@ def test_path_prefix_dotfile_returns_clean_error(vault_dir):
 
 
 def test_analytics_tools_registered_and_wired(vault_dir):
-    """Tools are registered on the FastMCP server and the wrappers reach the helpers."""
+    """Tools are registered on the MCPServer server and the wrappers reach the helpers."""
     for name in ("vault_analytics_summary", "vault_analytics_findings"):
         assert server.mcp._tool_manager.get_tool(name) is not None
 

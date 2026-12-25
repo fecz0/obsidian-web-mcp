@@ -207,8 +207,6 @@ def test_oauth_v1_token_writes_and_reads_through_mcp(vault_dir, monkeypatch):
     monkeypatch.setattr(config, "VAULT_OAUTH_USERNAME", "obsidian")
     monkeypatch.setattr(config, "VAULT_OAUTH_PASSWORD", "hunter2")
     monkeypatch.setattr(config, "VAULT_MCP_PUBLIC_URL", "")
-    # A startable session manager per test, as in the Cloudflare Access app tests.
-    monkeypatch.setattr(server.mcp, "_session_manager", None)
     app = server.build_app()
     with TestClient(app, raise_server_exceptions=False, base_url=LOOPBACK) as app_client:
         token = _oauth_v1_token(app_client)
@@ -244,7 +242,6 @@ def test_v1_token_is_refused_through_mcp(vault_dir, monkeypatch, case):
     monkeypatch.setattr(config, "VAULT_OAUTH_USERNAME", "obsidian")
     monkeypatch.setattr(config, "VAULT_OAUTH_PASSWORD", "hunter2")
     monkeypatch.setattr(config, "VAULT_MCP_PUBLIC_URL", "")
-    monkeypatch.setattr(server.mcp, "_session_manager", None)
     app = server.build_app()
     with TestClient(app, raise_server_exceptions=False, base_url=LOOPBACK) as app_client:
         token = _oauth_v1_token(app_client)

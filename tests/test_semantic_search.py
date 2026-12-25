@@ -2,7 +2,7 @@
 
 Most cases run the real extension through the lifecycle serve() drives (register_tools,
 before_indexes_start, after_indexes_start, shutdown) and call the registered tool through
-FastMCP, with one stand-in: `sentence_transformers` resolves to a bag-of-words encoder
+MCPServer, with one stand-in: `sentence_transformers` resolves to a bag-of-words encoder
 (tests/_semantic_fake.py), so CI needs numpy but not the model. The SQLite index, the read
 guard, the frontmatter index's change listener and the reconcile loop are the real ones.
 
@@ -25,8 +25,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from obsidian_vault_mcp import audit, config, server
 from obsidian_vault_mcp.frontmatter_index import FrontmatterIndex
@@ -46,9 +46,7 @@ def fake_model(monkeypatch):
 
 def _call(mcp, **arguments) -> dict:
     result = asyncio.run(mcp.call_tool(TOOL, arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    return json.loads("".join(getattr(block, "text", "") for block in result))
+    return json.loads("".join(getattr(block, "text", "") for block in result.content))
 
 
 def _indexed_paths() -> set[str]:
@@ -58,10 +56,10 @@ def _indexed_paths() -> set[str]:
 
 @contextmanager
 def running():
-    """The extension started the way serve() starts it, on a fresh FastMCP."""
+    """The extension started the way serve() starts it, on a fresh MCPServer."""
     from obsidian_vault_mcp.semantic.extension import SemanticExtension
 
-    mcp = FastMCP("semantic-test")
+    mcp = MCPServer("semantic-test")
     frontmatter_index = FrontmatterIndex()
     ext = SemanticExtension()
     ext.register_tools(mcp)

@@ -5,7 +5,7 @@ description = "Secure remote MCP server for Obsidian vaults -- access your notes
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "mcp[cli]>=1.9.0,<2",
+    "mcp[cli]>=2.4.1,<3",
     "python-frontmatter>=1.1.0",
     "ruamel.yaml>=0.18",
     "pydantic>=2.0",
@@ -27,7 +27,7 @@ semantic = [
     "numpy>=1.26",
 ]
 cloudflare-access = [
-    # mcp already ships pyjwt[crypto]>=2.10.1; this extra's job is the FLOOR, not the
+    # this extra's job is the FLOOR, not the
     # install. 2.13 preserves the JWKS cache on fetch errors; 2.14 adds redirect
     # rejection and unknown-kid refresh rate-limiting. Below 2.14 all three regress.
     "pyjwt>=2.14",
@@ -36,6 +36,7 @@ cloudflare-access = [
 
 [project.scripts]
 vault-mcp = "obsidian_vault_mcp.server:main"
+vault-mcp-guarded = "obsidian_vault_mcp.guarded:main"
 vault-mcp-oauth = "obsidian_vault_mcp.oauth_admin:_entrypoint"
 
 [build-system]

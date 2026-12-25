@@ -108,16 +108,19 @@ def live_server(tmp_path: Path, vault: Path, extra_env: dict | None = None, boot
 def call_tool_over_http(base_url: str, name: str, arguments: dict, token: str = TOKEN) -> dict:
     """Initialize an MCP session over streamable HTTP with a bearer token and call a tool."""
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
     async def run():
         headers = {"Authorization": f"Bearer {token}"}
-        async with streamablehttp_client(f"{base_url}/", headers=headers) as (read, write, _):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                result = await session.call_tool(name, arguments)
-                text = "".join(getattr(block, "text", "") for block in result.content)
-                return json.loads(text) if text.strip().startswith("{") else {"error": text, "isError": result.isError}
+        async with (
+            create_mcp_http_client(headers=headers) as http_client,
+            streamable_http_client(f"{base_url}/", http_client=http_client) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            result = await session.call_tool(name, arguments)
+            text = "".join(getattr(block, "text", "") for block in result.content)
+            return json.loads(text) if text.strip().startswith("{") else {"error": text, "isError": result.is_error}
 
     return asyncio.run(run())
 
@@ -125,14 +128,17 @@ def call_tool_over_http(base_url: str, name: str, arguments: dict, token: str = 
 def list_tools_over_http(base_url: str) -> list[str]:
     """Tool names as a client sees them after initialize()."""
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
     async def run():
         headers = {"Authorization": f"Bearer {TOKEN}"}
-        async with streamablehttp_client(f"{base_url}/", headers=headers) as (read, write, _):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
-                listed = await session.list_tools()
-                return [tool.name for tool in listed.tools]
+        async with (
+            create_mcp_http_client(headers=headers) as http_client,
+            streamable_http_client(f"{base_url}/", http_client=http_client) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
+            listed = await session.list_tools()
+            return [tool.name for tool in listed.tools]
 
     return asyncio.run(run())

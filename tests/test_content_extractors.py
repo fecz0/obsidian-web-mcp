@@ -55,12 +55,10 @@ def extractor():
 
 
 def call_tool(name: str, arguments: dict) -> dict:
-    """Call a tool the way a client does: through the FastMCP registration, including
+    """Call a tool the way a client does: through the MCPServer registration, including
     the server's input models and audit wrapper, not the bare implementation function."""
     result = asyncio.run(server.mcp.call_tool(name, arguments))
-    if isinstance(result, tuple):  # (content blocks, structured output)
-        result = result[0]
-    text = "".join(getattr(block, "text", "") for block in result)
+    text = "".join(getattr(block, "text", "") for block in result.content)
     return json.loads(text)
 
 

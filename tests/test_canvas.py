@@ -140,7 +140,7 @@ def test_add_edge_invalid_side_rejected_by_model(vault_dir):
 
 
 def test_canvas_tools_registered_and_wired(vault_dir):
-    # tools are registered on the FastMCP server
+    # tools are registered on the MCPServer server
     for name in ("vault_canvas_read", "vault_canvas_add_node", "vault_canvas_add_edge"):
         assert server.mcp._tool_manager.get_tool(name) is not None
     # the server-level wrapper validates input and reaches the helper end to end

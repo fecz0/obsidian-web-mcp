@@ -46,9 +46,7 @@ def vault(vault_dir):
 
 def results(**arguments) -> list[dict]:
     result = asyncio.run(server.mcp.call_tool("vault_search", arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    payload = json.loads("".join(getattr(block, "text", "") for block in result))
+    payload = json.loads("".join(getattr(block, "text", "") for block in result.content))
     assert "error" not in payload, payload
     return payload["results"]
 

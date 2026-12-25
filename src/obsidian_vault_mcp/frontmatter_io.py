@@ -38,7 +38,7 @@ def _make_yaml() -> YAML:
 
     ruamel.yaml's YAML object holds mutable parser/emitter state and is not
     reentrant, so a module-level singleton corrupts under concurrent use
-    (FastMCP runs sync tools in a threadpool). Construct one per call --
+    (MCPServer runs sync tools in a threadpool). Construct one per call --
     cheap for human-triggered writes.
     """
     yaml = YAML(typ="rt")

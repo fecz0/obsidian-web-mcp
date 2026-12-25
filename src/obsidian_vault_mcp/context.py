@@ -14,7 +14,7 @@ from typing import Any
 
 # A single context var carrying the per-request audit context. Threading the principal
 # to the tool layer this way -- rather than as a function argument -- keeps every tool
-# signature untouched and works through FastMCP's call path.
+# signature untouched and works through MCPServer's call path.
 _request_context: ContextVar[dict[str, Any] | None] = ContextVar("request_context", default=None)
 
 

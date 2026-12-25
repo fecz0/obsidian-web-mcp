@@ -19,7 +19,7 @@ from obsidian_vault_mcp.context import current_request_context
 def test_principal_propagates_to_sync_handler(monkeypatch):
     monkeypatch.setattr(auth_module, "VAULT_MCP_TOKEN", "secret-token")
 
-    def sync_probe(request):  # sync on purpose: mirrors how FastMCP runs vault_* tools
+    def sync_probe(request):  # sync on purpose: mirrors how MCPServer runs vault_* tools
         ctx = current_request_context()
         return JSONResponse({"principal": ctx.get("principal"), "client": ctx.get("client"),
                              "request_id": ctx.get("request_id")})

@@ -16,8 +16,8 @@ import urllib.request
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 
 from .config import (
@@ -111,8 +111,8 @@ async def lifespan(server):
     yield {"frontmatter_index": frontmatter_index}
 
 
-class AccessCheckedFastMCP(FastMCP):
-    """FastMCP that refuses a read-only caller every tool but a read, at dispatch.
+class AccessCheckedMCPServer(MCPServer):
+    """MCPServer that refuses a read-only caller every tool but a read, at dispatch.
 
     Every tool call passes here, built-in or extension, whether or not the tool goes
     through run_audited. The refusal goes through the tool's own result conversion, so a
@@ -120,7 +120,7 @@ class AccessCheckedFastMCP(FastMCP):
     output schema cannot carry that text gives it as a protocol-level tool error.
     """
 
-    async def call_tool(self, name: str, arguments: dict):
+    async def call_tool(self, name: str, arguments: dict, context=None):
         tool = self._tool_manager.get_tool(name)
         refusal = read_only_refusal(name, arguments) if tool is not None else None
         if refusal is not None:
@@ -128,30 +128,28 @@ class AccessCheckedFastMCP(FastMCP):
                 return tool.fn_metadata.convert_result(refusal)
             except Exception:
                 raise ToolError(json.loads(refusal)["error"]) from None
-        return await super().call_tool(name, arguments)
+        return await super().call_tool(name, arguments, context)
 
 
-# Create the MCP server
-mcp = AccessCheckedFastMCP(
+# DNS-rebinding protection for the HTTP transport: loopback plus the operator hostnames
+# from VAULT_MCP_ALLOWED_HOSTS (set it to your tunnel/proxy hostname).
+transport_security = TransportSecuritySettings(
+    enable_dns_rebinding_protection=True,
+    allowed_hosts=[
+        "127.0.0.1:*",
+        "localhost:*",
+        "[::1]:*",
+        *VAULT_MCP_ALLOWED_HOSTS,
+    ],
+)
+
+# Create the MCP server. The transport settings are given to streamable_http_app() in
+# build_app(). subscriptions=False: this server sends no change notifications, so it does
+# not offer clients a listen stream that would stay silent.
+mcp = AccessCheckedMCPServer(
     "obsidian_web_mcp",
-    stateless_http=True,
-    json_response=True,
-    # Mount path for the MCP transport. Defaults to "/" (via VAULT_MCP_PATH) so
-    # connectors that POST to the root complete the handshake instead of 404ing
-    # (#19); set VAULT_MCP_PATH to host under a prefix like "/mcp".
-    streamable_http_path=VAULT_MCP_PATH,
     lifespan=lifespan,
-    transport_security=TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=[
-            "127.0.0.1:*",
-            "localhost:*",
-            "[::1]:*",
-            # Operator hostnames from VAULT_MCP_ALLOWED_HOSTS are appended to the
-            # loopback defaults above (set it to your tunnel/proxy hostname).
-            *VAULT_MCP_ALLOWED_HOSTS,
-        ],
-    ),
+    subscriptions=False,
 )
 
 
@@ -883,7 +881,16 @@ def build_app(extensions=()):
 
     cf_on = cf_access_enabled()
 
-    app = mcp.streamable_http_app()
+    app = mcp.streamable_http_app(
+        # Defaults to "/" (via VAULT_MCP_PATH) so connectors that POST to the root
+        # complete the handshake instead of 404ing (#19); set VAULT_MCP_PATH to host
+        # under a prefix like "/mcp".
+        streamable_http_path=VAULT_MCP_PATH,
+        stateless_http=True,
+        json_response=True,
+        transport_security=transport_security,
+        host=VAULT_MCP_HOST,
+    )
 
     # MCP spec 2025-06-18 probe: GET/HEAD / answers with the protocol version.
     # Only mount it when MCP is NOT at root -- otherwise the transport owns

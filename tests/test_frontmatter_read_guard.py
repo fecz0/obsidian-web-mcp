@@ -18,9 +18,7 @@ def _search(field: str) -> list[str]:
     result = asyncio.run(server.mcp.call_tool(
         "vault_search_frontmatter", {"field": field, "match_type": "exists"}
     ))
-    if isinstance(result, tuple):
-        result = result[0]
-    payload = json.loads("".join(getattr(block, "text", "") for block in result))
+    payload = json.loads("".join(getattr(block, "text", "") for block in result.content))
     return sorted(hit["path"] for hit in payload["results"])
 
 

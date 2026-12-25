@@ -52,9 +52,7 @@ def request_url(**arguments) -> dict:
     arguments.setdefault("media_type", "image/png")
     arguments.setdefault("max_size_bytes", len(PNG))
     result = asyncio.run(server.mcp.call_tool("vault_request_upload_url", arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    payload = json.loads("".join(getattr(block, "text", "") for block in result))
+    payload = json.loads("".join(getattr(block, "text", "") for block in result.content))
     assert "error" not in payload, payload
     return payload
 
@@ -254,8 +252,8 @@ def test_uploads_what_vault_write_binary_cannot(vault_dir, monkeypatch):
             "vault_write_binary",
             {"path": "gross-b64.pdf", "data": base64.b64encode(big).decode("ascii"), "media_type": "application/pdf"},
         ))
-        refusal = json.dumps([getattr(block, "text", "") for block in (result[0] if isinstance(result, tuple) else result)])
-    except Exception as exc:  # input validation raises inside FastMCP
+        refusal = json.dumps([getattr(block, "text", "") for block in result.content])
+    except Exception as exc:  # input validation raises inside MCPServer
         refusal = str(exc)
     assert "error" in refusal.lower() or "too long" in refusal.lower() or "at most" in refusal.lower(), refusal[:300]
     assert not (vault_dir / "gross-b64.pdf").exists()
