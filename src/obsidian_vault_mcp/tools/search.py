@@ -109,6 +109,8 @@ def _search_ripgrep(
 def _iter_vault_files(search_path: Path, file_pattern: list[str] | str):
     """Yield files under search_path, honoring EXCLUDED_DIRS and the glob pattern(s).
 
+    search_path is a folder, or one file, which is yielded when it matches a pattern.
+
     file_pattern is one glob or several; a file matching any of them is yielded.
 
     Excluded and dot-prefixed directories are pruned without descending into
@@ -137,6 +139,11 @@ def _iter_vault_files(search_path: Path, file_pattern: list[str] | str):
                 fnmatch.fnmatch(entry.name, pattern) for pattern in file_patterns
             ):
                 yield Path(entry.path)
+
+    if search_path.is_file():
+        if any(fnmatch.fnmatch(search_path.name, pattern) for pattern in file_patterns):
+            yield search_path
+        return
 
     yield from walk(search_path)
 
@@ -238,6 +245,9 @@ def vault_search(
     registered pattern usually names a derivative of a vault file (an OCR sidecar,
     "scan.pdf.ocr.txt"), and matching those names would return a note and its sidecar
     for every name query. An explicit file_pattern is used as given for both.
+
+    path_prefix is a folder or one file. In one file only the contents are searched: the
+    caller already named it, so a name hit would say nothing.
     """
     if file_pattern is not None:
         content_patterns, name_pattern = [file_pattern], file_pattern
@@ -249,10 +259,21 @@ def vault_search(
         else:
             search_path = config.VAULT_PATH
 
-        if not search_path.is_dir():
-            return dumps({"error": f"Search path is not a directory: {path_prefix}"})
-
-        name_candidates = _search_filenames(query, search_path, name_pattern, max_results)
+        if search_path.is_file():
+            resolve_vault_read_path(path_prefix)  # refuses what a read would refuse
+            # Checked here, not left to the backends: ripgrep ignores --glob for a file
+            # named on its command line. An error, since "no results" would read as
+            # "searched, not found".
+            if not any(_iter_vault_files(search_path, content_patterns)):
+                return dumps({"error": (
+                    f"Not searched: {path_prefix} does not match {', '.join(content_patterns)}; "
+                    "pass a file_pattern that matches it"
+                )})
+            name_candidates = []
+        elif search_path.is_dir():
+            name_candidates = _search_filenames(query, search_path, name_pattern, max_results)
+        else:
+            return dumps({"error": f"Search path not found: {path_prefix}"})
 
         # Content matches keep a guaranteed share of the budget: a query that
         # is also a folder or date token can match many names, and those must

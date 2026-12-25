@@ -3,7 +3,9 @@
 > **Fork of [jimprosser/obsidian-web-mcp](https://github.com/jimprosser/obsidian-web-mcp).** Differences:
 > - runs on the MCP Python SDK 2.x and serves protocol 2026-07-28 next to the older handshake versions;
 > - `VAULT_OAUTH_EXTRA_REDIRECT_URIS`: exact-match allowlist for native-app redirect URIs such as `claude://`;
-> - `vault-mcp-guarded`: launcher that write-protects the paths in `VAULT_PROTECTED_PATHS`.
+> - `vault-mcp-guarded`: launcher that write-protects the paths in `VAULT_PROTECTED_PATHS`;
+> - `vault_read` takes `heading` and `outline` (upstream PR #123, merged here early);
+> - `vault_search` accepts a single file as `path_prefix`.
 
 A secure, remote-accessible MCP server that gives LLMs read/write access to your Obsidian vault from anywhere -- your desktop, your phone, a hotel Wi-Fi network. Unlike local-only Obsidian MCP servers, this one runs over HTTPS with real authentication, so Claude (or any MCP client) can reach your vault whether you're at your desk or not.
 

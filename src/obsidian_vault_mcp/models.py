@@ -367,7 +367,7 @@ class VaultSearchInput(BaseModel):
     )
     path_prefix: str | None = Field(
         default=None,
-        description="Limit search to files under this directory prefix",
+        description="Limit search to files under this folder, or to one file (its contents only)",
         max_length=500,
     )
     file_pattern: str | None = Field(
