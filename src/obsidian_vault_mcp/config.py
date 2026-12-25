@@ -254,6 +254,7 @@ def signed_download_enabled() -> bool:
 
 MAX_BATCH_SIZE = 20           # Max files per batch operation
 MAX_SEARCH_RESULTS = 50       # Max results per search
+MAX_BATCH_QUERIES = 10        # Max searches per vault_batch_search call
 DEFAULT_SEARCH_RESULTS = 20
 MAX_LIST_DEPTH = 5            # Max directory recursion depth
 CONTEXT_LINES = 2             # Default lines of context in search results

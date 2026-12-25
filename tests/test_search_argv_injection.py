@@ -7,6 +7,7 @@ injection and remote code execution via the vault_search query argument. The fix
 passes the query with `-e`, which forces ripgrep to treat it as a search pattern.
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -34,11 +35,11 @@ def test_query_is_passed_with_dash_e(monkeypatch, tmp_path):
     )
 
     cmd = captured["cmd"]
-    # The query must appear immediately after a `-e`, never as a bare token.
-    assert "-e" in cmd, f"query not guarded by -e: {cmd}"
-    assert cmd[cmd.index(malicious) - 1] == "-e", (
-        f"query must be preceded by -e to neutralize leading-dash flags: {cmd}"
-    )
+    # The query's pattern must appear immediately after a `-e`, never as a bare token.
+    assert cmd.count("-e") == 1, f"query not guarded by -e: {cmd}"
+    pattern = cmd[cmd.index("-e") + 1]
+    assert pattern.startswith("--") and re.fullmatch(pattern, malicious), cmd
+    assert malicious not in cmd
     # And the search path stays a positional after the guarded query.
     assert cmd[-1] == str(tmp_path)
 

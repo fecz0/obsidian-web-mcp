@@ -52,6 +52,7 @@ READ_OPERATIONS = {
     "vault_read",
     "vault_batch_read",
     "vault_search",
+    "vault_batch_search",
     "vault_search_frontmatter",
     "vault_list",
     "vault_canvas_read",

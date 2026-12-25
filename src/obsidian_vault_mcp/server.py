@@ -184,7 +184,11 @@ from .tools.download import (
     read_chunk,
     vault_request_download_url as _vault_request_download_url,
 )
-from .tools.search import vault_search as _vault_search, vault_search_frontmatter as _vault_search_frontmatter
+from .tools.search import (
+    vault_batch_search as _vault_batch_search,
+    vault_search as _vault_search,
+    vault_search_frontmatter as _vault_search_frontmatter,
+)
 from .tools.manage import vault_list as _vault_list, vault_move as _vault_move, vault_delete as _vault_delete
 from .tools.canvas import (
     vault_canvas_read as _vault_canvas_read,
@@ -212,6 +216,7 @@ from .models import (
     VaultEditOperationInput,
     VaultAppendInput,
     VaultBatchReadInput,
+    VaultBatchSearchInput,
     VaultBatchFrontmatterUpdateInput,
     VaultSearchInput,
     VaultSearchFrontmatterInput,
@@ -452,7 +457,7 @@ def vault_batch_frontmatter_update(updates: list[dict]) -> str:
 
 @mcp.tool(
     name="vault_search",
-    description="Search for text across vault files, matching note names/paths as well as contents. Filename matches are returned first (match_type 'filename'), then content matches (match_type 'content') with context lines and frontmatter excerpts. path_prefix limits the search to a folder, or to one file (contents only).",
+    description="Search for text across vault files, matching note names/paths as well as contents. Filename matches are returned first (match_type 'filename'), then content matches (match_type 'content') with context lines and frontmatter excerpts. path_prefix limits the search to a folder, or to one file (contents only). The query is literal text, not a regex; case and missing accents are ignored. For several queries at once use vault_batch_search.",
     annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 )
 def vault_search(
@@ -467,6 +472,31 @@ def vault_search(
     return run_audited(
         "vault_search",
         lambda: _vault_search(inp.query, inp.path_prefix, inp.file_pattern, inp.max_results, inp.context_lines),
+    )
+
+
+@mcp.tool(
+    name="vault_batch_search",
+    description="Run up to 10 vault_search queries in one call, e.g. spellings or related terms. Returns one result list per query; a match an earlier query already returned is listed by path and line only, with that query in seen_in.",
+    annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+)
+def vault_batch_search(
+    queries: list[str],
+    path_prefix: str | None = None,
+    file_pattern: str | None = None,
+    max_results_per_query: int = 5,
+    context_lines: int = 2,
+) -> str:
+    """Several searches of note names/paths and file contents in one call."""
+    inp = VaultBatchSearchInput(
+        queries=queries, path_prefix=path_prefix, file_pattern=file_pattern,
+        max_results_per_query=max_results_per_query, context_lines=context_lines,
+    )
+    return run_audited(
+        "vault_batch_search",
+        lambda: _vault_batch_search(
+            inp.queries, inp.path_prefix, inp.file_pattern, inp.max_results_per_query, inp.context_lines
+        ),
     )
 
 

@@ -5,7 +5,8 @@
 > - `VAULT_OAUTH_EXTRA_REDIRECT_URIS`: exact-match allowlist for native-app redirect URIs such as `claude://`;
 > - `vault-mcp-guarded`: launcher that write-protects the paths in `VAULT_PROTECTED_PATHS`;
 > - `vault_read` takes `heading` and `outline` (upstream PR #123, merged here early);
-> - `vault_search` accepts a single file as `path_prefix`.
+> - `vault_search` accepts a single file as `path_prefix`, takes the query literally, ignores missing accents, and returns the same matches in the same order on every run;
+> - `vault_batch_search`: several searches in one call.
 
 A secure, remote-accessible MCP server that gives LLMs read/write access to your Obsidian vault from anywhere -- your desktop, your phone, a hotel Wi-Fi network. Unlike local-only Obsidian MCP servers, this one runs over HTTPS with real authentication, so Claude (or any MCP client) can reach your vault whether you're at your desk or not.
 
@@ -185,6 +186,7 @@ Found a vulnerability? Please report it privately rather than opening a public i
 | `vault_append` | Append content to the end of a file without resending the existing body; creates the file when missing |
 | `vault_batch_frontmatter_update` | Update YAML frontmatter fields on multiple files without touching body content |
 | `vault_search` | Full-text search across vault files, matching note names/paths as well as contents (uses ripgrep if available, falls back to Python) |
+| `vault_batch_search` | Up to 10 searches in one call; repeated matches are listed without their context |
 | `vault_search_frontmatter` | Query the in-memory frontmatter index by field value, substring, or field existence |
 | `vault_semantic_search` | **Off by default.** Find notes by meaning rather than keyword, ranked by similarity, with each note's title and an excerpt; runs a local embedding model. See [Semantic search](#semantic-search) |
 | `vault_list` | List directory contents with recursion depth, glob filtering, and file/dir toggles |

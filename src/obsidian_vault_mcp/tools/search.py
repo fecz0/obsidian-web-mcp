@@ -2,8 +2,11 @@
 
 import json
 import logging
+import re
 import shutil
 import subprocess
+import unicodedata
+from collections import defaultdict
 from pathlib import Path
 
 import frontmatter
@@ -14,6 +17,65 @@ from ..serialization import dumps
 from ..vault import resolve_vault_path, resolve_vault_read_path
 
 logger = logging.getLogger(__name__)
+
+_MARKS = "[\u0300-\u036f]"  # combining accents, for text stored decomposed (NFD)
+_REGEX_SPECIAL = frozenset("\\.+*?()|[]{}^$")
+
+
+def _accented_letters() -> dict[str, str]:
+    """Each plain Latin letter with every accented form of it, lower and upper case."""
+    forms = defaultdict(str)
+    for code in (*range(0x00C0, 0x0250), *range(0x1E00, 0x1F00)):
+        base = unicodedata.normalize("NFD", chr(code))[0]
+        if base.isascii() and base.isalpha():
+            forms[base] += chr(code)
+    return dict(forms)
+
+
+_ACCENTED = _accented_letters()
+
+
+def _query_pattern(query: str) -> str:
+    """The regex both backends (and the name match) search with: the query, taken literally.
+
+    A plain letter also matches its accented forms, so "nemesseg" finds "nemesség". An
+    accented letter matches itself or the plain letter, but no other accent: "kör" finds
+    "kor", not "kór". Case is left to the caller's ignore-case flag. The syntax used here
+    means the same in Python's re and in ripgrep's engine.
+    """
+    parts = []
+    for char in unicodedata.normalize("NFC", query):
+        decomposed = unicodedata.normalize("NFD", char)
+        base, marks = decomposed[0], decomposed[1:]
+        if char in _REGEX_SPECIAL:
+            parts.append("\\" + char)
+        elif char.isascii() and char.isalpha():
+            parts.append(f"[{char}{_ACCENTED.get(char, '')}]{_MARKS}*")
+        elif marks and base.isascii() and base.isalpha():
+            parts.append(f"(?:{char}|{base}(?:{marks})?)")
+        else:
+            parts.append(char)
+    return "".join(parts)
+
+
+def _share_results(by_file: dict[str, list[dict]], max_results: int) -> list[dict]:
+    """Pick max_results matches, the same ones in the same order on every run.
+
+    Files with the most matches come first, then by path. Every file gets one match before
+    any gets a second, and so on, so one long note can't take every place. Within a file
+    the first lines win, and matches stay in line order.
+    """
+    ranked = sorted(by_file, key=lambda path: (-len(by_file[path]), path))
+    share = dict.fromkeys(ranked, 0)
+    left = max_results
+    while left > 0:
+        open_files = [path for path in ranked if share[path] < len(by_file[path])][:left]
+        if not open_files:
+            break
+        for path in open_files:
+            share[path] += 1
+        left -= len(open_files)
+    return [match for path in ranked for match in by_file[path][: share[path]]]
 
 
 def _search_ripgrep(
@@ -42,7 +104,7 @@ def _search_ripgrep(
     # arbitrary program per searched file) is parsed as a SEARCH PATTERN, not
     # as a ripgrep option. Appending it bare here was an argv option-injection
     # that allowed remote code execution via the vault_search query argument.
-    cmd += ["-e", query, str(search_path)]
+    cmd += ["-e", _query_pattern(query), str(search_path)]
 
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
@@ -56,7 +118,7 @@ def _search_ripgrep(
     # dropped and match_context held the bare matching line, while _search_python
     # returned the surrounding lines (#39).
     emitted: dict[str, dict[int, str]] = {}
-    hits: list[tuple[str, int]] = []
+    hits: dict[str, list[int]] = defaultdict(list)
 
     for line in result.stdout.splitlines():
         try:
@@ -76,15 +138,15 @@ def _search_ripgrep(
         # "\r\n" too: _search_python splits with str.splitlines, which drops both.
         emitted.setdefault(file_path, {})[line_number] = line_text.rstrip("\r\n")
         if data["type"] == "match":
-            hits.append((file_path, line_number))
+            hits[file_path].append(line_number)
 
-    matches = []
+    by_file: dict[str, list[dict]] = {}
 
-    for file_path, line_number in hits:
+    for file_path, line_numbers in hits.items():
         try:
             rel_path = str(Path(file_path).relative_to(config.VAULT_PATH))
-            # rg has already read the bytes. A refusal must discard its match,
-            # not fall back to the line in the JSON event.
+            # rg has already read the bytes. A refusal must discard its matches,
+            # not fall back to the lines in the JSON events.
             resolve_vault_read_path(rel_path)
         except (ValueError, OSError):
             continue
@@ -92,18 +154,18 @@ def _search_ripgrep(
         # The same window as _search_python's lines[i - n : i + n + 1]. Neighbours that
         # don't exist (start or end of the file) are left out, not padded.
         lines = emitted[file_path]
-        window = [lines[n] for n in range(line_number - context_lines, line_number + context_lines + 1) if n in lines]
+        by_file[rel_path] = [
+            {
+                "path": rel_path,
+                "line_number": number,
+                "match_context": "\n".join(
+                    lines[n] for n in range(number - context_lines, number + context_lines + 1) if n in lines
+                ),
+            }
+            for number in line_numbers
+        ]
 
-        matches.append({
-            "path": rel_path,
-            "line_number": line_number,
-            "match_context": "\n".join(window),
-        })
-
-        if len(matches) >= max_results:
-            break
-
-    return matches
+    return _share_results(by_file, max_results)
 
 
 def _iter_vault_files(search_path: Path, file_pattern: list[str] | str):
@@ -156,8 +218,8 @@ def _search_python(
     context_lines: int,
 ) -> list[dict]:
     """Fallback Python-based search. file_pattern: one glob or several (any match)."""
-    query_lower = query.lower()
-    matches = []
+    pattern = re.compile(_query_pattern(query), re.IGNORECASE)
+    by_file: dict[str, list[dict]] = {}
 
     for file_path in _iter_vault_files(search_path, file_pattern):
         try:
@@ -168,22 +230,22 @@ def _search_python(
             continue
 
         lines = content.splitlines()
+        matches = []
         for i, line in enumerate(lines):
-            if query_lower in line.lower():
+            if pattern.search(line):
                 start = max(0, i - context_lines)
                 end = min(len(lines), i + context_lines + 1)
-                context = "\n".join(lines[start:end])
-
                 matches.append({
                     "path": rel_path,
                     "line_number": i + 1,
-                    "match_context": context,
+                    "match_context": "\n".join(lines[start:end]),
                 })
+                if len(matches) >= max_results:  # as ripgrep's --max-count, per file
+                    break
+        if matches:
+            by_file[rel_path] = matches
 
-                if len(matches) >= max_results:
-                    return matches
-
-    return matches
+    return _share_results(by_file, max_results)
 
 
 def _search_filenames(
@@ -192,8 +254,8 @@ def _search_filenames(
     file_pattern: str,
     max_results: int,
 ) -> list[dict]:
-    """Match the query against vault-relative file paths (case-insensitive)."""
-    query_lower = query.lower()
+    """Match the query against vault-relative file paths (case- and accent-insensitive)."""
+    pattern = re.compile(_query_pattern(query), re.IGNORECASE)
     matches = []
 
     for file_path in _iter_vault_files(search_path, file_pattern):
@@ -202,7 +264,7 @@ def _search_filenames(
         except ValueError:
             continue
 
-        if query_lower in rel_path.lower():
+        if pattern.search(rel_path):
             matches.append({
                 "path": rel_path,
                 "line_number": None,
@@ -231,13 +293,13 @@ def _get_frontmatter_excerpt(file_path: Path, max_keys: int = 3) -> dict | None:
         return None
 
 
-def vault_search(
+def _search(
     query: str,
     path_prefix: str | None = None,
     file_pattern: str | None = None,
     max_results: int = 20,
     context_lines: int = 2,
-) -> str:
+) -> dict:
     """Search for text across vault file names and contents.
 
     file_pattern=None means the default. Contents: notes plus the patterns extensions
@@ -265,15 +327,15 @@ def vault_search(
             # named on its command line. An error, since "no results" would read as
             # "searched, not found".
             if not any(_iter_vault_files(search_path, content_patterns)):
-                return dumps({"error": (
+                return {"error": (
                     f"Not searched: {path_prefix} does not match {', '.join(content_patterns)}; "
                     "pass a file_pattern that matches it"
-                )})
+                )}
             name_candidates = []
         elif search_path.is_dir():
             name_candidates = _search_filenames(query, search_path, name_pattern, max_results)
         else:
-            return dumps({"error": f"Search path not found: {path_prefix}"})
+            return {"error": f"Search path not found: {path_prefix}"}
 
         # Content matches keep a guaranteed share of the budget: a query that
         # is also a folder or date token can match many names, and those must
@@ -287,10 +349,13 @@ def vault_search(
         # Only content hits get the frontmatter excerpt. Name-only hits are
         # never read at all: the path locates the note, and reading it would
         # be both an unbounded cost and a disclosure the walk already refuses.
+        excerpts = {
+            path: _get_frontmatter_excerpt(config.VAULT_PATH / path)
+            for path in {match["path"] for match in content_matches}
+        }
         for match in content_matches:
             match["match_type"] = "content"
-            file_full_path = config.VAULT_PATH / match["path"]
-            match["frontmatter_excerpt"] = _get_frontmatter_excerpt(file_full_path)
+            match["frontmatter_excerpt"] = excerpts[match["path"]]
 
         # A file that also matched on content appears once, as the content
         # match (it carries the line and context). Budget content did not use
@@ -303,16 +368,60 @@ def vault_search(
 
         truncated = len(matches) >= max_results
 
-        return dumps({
+        return {
             "results": matches,
             "total_matches": len(matches),
             "truncated": truncated,
-        })
+        }
     except ValueError as e:
-        return dumps({"error": str(e)})
+        return {"error": str(e)}
     except Exception as e:
         logger.error(f"vault_search error: {e}")
-        return dumps({"error": str(e)})
+        return {"error": str(e)}
+
+
+def vault_search(
+    query: str,
+    path_prefix: str | None = None,
+    file_pattern: str | None = None,
+    max_results: int = 20,
+    context_lines: int = 2,
+) -> str:
+    """Search for text across vault file names and contents (see _search)."""
+    return dumps(_search(query, path_prefix, file_pattern, max_results, context_lines))
+
+
+def vault_batch_search(
+    queries: list[str],
+    path_prefix: str | None = None,
+    file_pattern: str | None = None,
+    max_results_per_query: int = 5,
+    context_lines: int = 2,
+) -> str:
+    """Run several searches in one call, each as vault_search would.
+
+    A match an earlier query already returned is listed again by path and line only, with
+    that query in "seen_in", so no context is sent twice.
+    """
+    first_seen: dict[tuple[str, int | None], str] = {}
+    searches = []
+    for query in dict.fromkeys(queries):
+        answer = _search(query, path_prefix, file_pattern, max_results_per_query, context_lines)
+        if "error" in answer:
+            return dumps(answer)  # the path or the pattern, which every query shares
+        for index, match in enumerate(answer["results"]):
+            key = (match["path"], match["line_number"])
+            if key in first_seen:
+                answer["results"][index] = {
+                    "path": match["path"],
+                    "line_number": match["line_number"],
+                    "match_type": match["match_type"],
+                    "seen_in": first_seen[key],
+                }
+            else:
+                first_seen[key] = query
+        searches.append({"query": query, **answer})
+    return dumps({"searches": searches})
 
 
 def vault_search_frontmatter(

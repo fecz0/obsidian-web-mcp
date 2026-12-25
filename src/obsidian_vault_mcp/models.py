@@ -12,6 +12,7 @@ VerbatimText = Annotated[str, StringConstraints(strip_whitespace=False)]
 from .config import (
     CONTEXT_LINES,
     DEFAULT_SEARCH_RESULTS,
+    MAX_BATCH_QUERIES,
     MAX_BATCH_SIZE,
     MAX_BINARY_SIZE,
     MAX_CONTENT_SIZE,
@@ -423,6 +424,31 @@ class VaultSearchFrontmatterInput(BaseModel):
         le=MAX_SEARCH_RESULTS,
         description="Maximum number of matching files to return",
     )
+
+
+class VaultBatchSearchInput(BaseModel):
+    """Several full-text searches in a single request."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    queries: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        ...,
+        description="Search strings, each searched on its own as vault_search does",
+        min_length=1,
+        max_length=MAX_BATCH_QUERIES,
+    )
+    path_prefix: str | None = Field(
+        default=None,
+        description="Limit every search to files under this folder, or to one file (its contents only)",
+        max_length=500,
+    )
+    file_pattern: str | None = Field(
+        default=None,
+        description="Glob pattern for files to search, as in vault_search",
+        max_length=50,
+    )
+    max_results_per_query: int = Field(default=5, ge=1, le=MAX_SEARCH_RESULTS)
+    context_lines: int = Field(default=CONTEXT_LINES, ge=0, le=10)
 
 
 class VaultBatchReadInput(BaseModel):
