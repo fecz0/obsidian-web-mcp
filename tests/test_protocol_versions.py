@@ -65,3 +65,26 @@ def test_handshake_clients_keep_working(client, version):
 
     assert init.status_code == 200 and init.json()["result"]["protocolVersion"] == version
     assert listed.status_code == 200 and listed.json()["result"]["tools"]
+
+
+@pytest.mark.parametrize("arguments,reason", [
+    ({"query": "x" * 201}, "at most 200 characters"),
+    ({"query": "x", "max_results": 0}, "greater than or equal to 1"),
+])
+def test_a_refused_argument_tells_the_caller_why(client, arguments, reason):
+    """SDK 2.x masks unexpected exceptions; an input model's refusal must not be masked."""
+    result = _modern(client, "tools/call", {"name": "vault_search", "arguments": arguments}, name="vault_search").json()["result"]
+
+    assert result["isError"] is True
+    assert reason in result["content"][0]["text"]
+
+
+def test_other_unexpected_errors_stay_masked(client, monkeypatch):
+    def boom(*_args):
+        raise RuntimeError("internal detail")
+
+    monkeypatch.setattr(server, "_vault_search", boom)
+    response = _modern(client, "tools/call", {"name": "vault_search", "arguments": {"query": "x"}}, name="vault_search")
+
+    assert response.json()["result"]["isError"] is True
+    assert "internal detail" not in response.text

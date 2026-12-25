@@ -17,8 +17,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import ValidationError
 
 from .config import (
     VAULT_AUDIT_LOG_INCLUDE_READS,
@@ -128,7 +129,15 @@ class AccessCheckedMCPServer(MCPServer):
                 return tool.fn_metadata.convert_result(refusal)
             except Exception:
                 raise ToolError(json.loads(refusal)["error"]) from None
-        return await super().call_tool(name, arguments, context)
+        try:
+            return await super().call_tool(name, arguments, context)
+        except UnexpectedToolError as exc:
+            # The SDK hides the text of an exception it did not expect. The tools check
+            # their arguments with an input model inside the call, so a refused argument
+            # arrives here too, and without the reason a caller can't correct it.
+            if isinstance(exc.__cause__, ValidationError):
+                raise ToolError(f"Error executing tool {name}: {exc.__cause__}") from exc.__cause__
+            raise
 
 
 # DNS-rebinding protection for the HTTP transport: loopback plus the operator hostnames
