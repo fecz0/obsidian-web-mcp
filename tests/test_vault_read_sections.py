@@ -16,7 +16,7 @@ import json
 import time
 
 import pytest
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError
 
 from obsidian_vault_mcp import config, content_extractors, context, server
 from obsidian_vault_mcp.content_extractors import register_content_extractor
@@ -24,9 +24,7 @@ from obsidian_vault_mcp.content_extractors import register_content_extractor
 
 def call_tool(name: str, arguments: dict) -> dict:
     result = asyncio.run(server.mcp.call_tool(name, arguments))
-    if isinstance(result, tuple):
-        result = result[0]
-    return json.loads("".join(getattr(block, "text", "") for block in result))
+    return json.loads("".join(getattr(block, "text", "") for block in result.content))
 
 
 def read(path: str, **arguments) -> dict:
@@ -35,9 +33,7 @@ def read(path: str, **arguments) -> dict:
 
 def raw_read(path: str, **arguments) -> str:
     result = asyncio.run(server.mcp.call_tool("vault_read", {"path": path, **arguments}))
-    if isinstance(result, tuple):
-        result = result[0]
-    return "".join(getattr(block, "text", "") for block in result)
+    return "".join(getattr(block, "text", "") for block in result.content)
 
 
 @pytest.fixture
@@ -757,7 +753,7 @@ def test_extracted_text_has_no_headings(extracted_md):
 
 def test_heading_and_outline_are_in_the_tool_schema_and_optional(vault_dir):
     tool = next(t for t in asyncio.run(server.mcp.list_tools()) if t.name == "vault_read")
-    schema = tool.inputSchema
+    schema = tool.input_schema
 
     assert {"type": "string"} in schema["properties"]["heading"]["anyOf"]
     assert schema["properties"]["heading"]["default"] is None
