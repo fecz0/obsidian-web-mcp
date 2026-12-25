@@ -447,7 +447,7 @@ class VaultBatchSearchInput(BaseModel):
         description="Glob pattern for files to search, as in vault_search",
         max_length=50,
     )
-    max_results_per_query: int = Field(default=5, ge=1, le=MAX_SEARCH_RESULTS)
+    max_results: int = Field(default=5, ge=1, le=MAX_SEARCH_RESULTS, description="Max results for each query")
     context_lines: int = Field(default=CONTEXT_LINES, ge=0, le=10)
 
 

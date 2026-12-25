@@ -395,7 +395,7 @@ def vault_batch_search(
     queries: list[str],
     path_prefix: str | None = None,
     file_pattern: str | None = None,
-    max_results_per_query: int = 5,
+    max_results: int = 5,
     context_lines: int = 2,
 ) -> str:
     """Run several searches in one call, each as vault_search would.
@@ -406,7 +406,7 @@ def vault_batch_search(
     first_seen: dict[tuple[str, int | None], str] = {}
     searches = []
     for query in dict.fromkeys(queries):
-        answer = _search(query, path_prefix, file_pattern, max_results_per_query, context_lines)
+        answer = _search(query, path_prefix, file_pattern, max_results, context_lines)
         if "error" in answer:
             return dumps(answer)  # the path or the pattern, which every query shares
         for index, match in enumerate(answer["results"]):

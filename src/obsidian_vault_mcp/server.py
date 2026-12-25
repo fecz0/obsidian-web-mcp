@@ -477,25 +477,25 @@ def vault_search(
 
 @mcp.tool(
     name="vault_batch_search",
-    description="Run up to 10 vault_search queries in one call, e.g. spellings or related terms. Returns one result list per query; a match an earlier query already returned is listed by path and line only, with that query in seen_in.",
+    description="Run up to 10 vault_search queries in one call, e.g. spellings or related terms. Returns one result list per query, each with at most max_results matches; a match an earlier query already returned is listed by path and line only, with that query in seen_in.",
     annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 )
 def vault_batch_search(
     queries: list[str],
     path_prefix: str | None = None,
     file_pattern: str | None = None,
-    max_results_per_query: int = 5,
+    max_results: int = 5,
     context_lines: int = 2,
 ) -> str:
     """Several searches of note names/paths and file contents in one call."""
     inp = VaultBatchSearchInput(
         queries=queries, path_prefix=path_prefix, file_pattern=file_pattern,
-        max_results_per_query=max_results_per_query, context_lines=context_lines,
+        max_results=max_results, context_lines=context_lines,
     )
     return run_audited(
         "vault_batch_search",
         lambda: _vault_batch_search(
-            inp.queries, inp.path_prefix, inp.file_pattern, inp.max_results_per_query, inp.context_lines
+            inp.queries, inp.path_prefix, inp.file_pattern, inp.max_results, inp.context_lines
         ),
     )
 

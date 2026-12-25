@@ -122,7 +122,7 @@ def test_batch_runs_each_query_and_sends_a_repeat_without_context(notes, backend
 
 def test_batch_limits_results_per_query(notes, backend):
     (notes / "n.md").write_text("aa\nbb\n" * 20, encoding="utf-8")
-    answer = call("vault_batch_search", queries=["aa", "bb"], path_prefix="s", max_results_per_query=3)
+    answer = call("vault_batch_search", queries=["aa", "bb"], path_prefix="s", max_results=3)
 
     assert [len(s["results"]) for s in answer["searches"]] == [3, 3]
 
