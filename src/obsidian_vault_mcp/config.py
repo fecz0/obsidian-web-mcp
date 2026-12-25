@@ -45,6 +45,12 @@ VAULT_OAUTH_PASSWORD = os.environ.get("VAULT_OAUTH_PASSWORD", "")
 # browser authorization-code flow (it can still use the client_credentials grant).
 VAULT_OAUTH_REDIRECT_URIS = [u.strip() for u in os.environ.get("VAULT_OAUTH_REDIRECT_URIS", "").split(",") if u.strip()]
 
+# Exact-match allowlist of extra redirect URIs that
+# are neither https nor loopback http -- private-use schemes of native apps (RFC 8252
+# 7.1), e.g. claude://claude.ai/mcp-auth-callback/sdk of the Claude desktop app.
+# Accepted at dynamic registration and at /oauth/authorize, only on exact match.
+VAULT_OAUTH_EXTRA_REDIRECT_URIS = [u.strip() for u in os.environ.get("VAULT_OAUTH_EXTRA_REDIRECT_URIS", "").split(",") if u.strip()]
+
 # The legacy JSON registry of dynamically-registered OAuth clients. OAuth state now lives
 # in oauth_state.sqlite3 beside it, which imports this file on every open and never writes
 # it (see oauth_state.py); clients therefore keep working across restarts and upgrades.

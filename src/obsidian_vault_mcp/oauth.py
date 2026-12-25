@@ -174,7 +174,7 @@ def _redirect_uri_ok(client_id: str, redirect_uri: str) -> bool:
         return False
     parsed = urlparse(redirect_uri)
     is_loopback = parsed.scheme == "http" and (parsed.hostname in {"127.0.0.1", "localhost", "::1"})
-    if parsed.scheme != "https" and not is_loopback:
+    if parsed.scheme != "https" and not is_loopback and redirect_uri not in config.VAULT_OAUTH_EXTRA_REDIRECT_URIS:
         return False
     if client_id == config.VAULT_OAUTH_CLIENT_ID:
         # Operator-configured client: only the explicit allowlist is accepted. It is
@@ -650,7 +650,7 @@ async def oauth_register(request: Request) -> JSONResponse:
             continue
         parsed = urlparse(uri)
         is_loopback = parsed.scheme == "http" and (parsed.hostname in {"127.0.0.1", "localhost", "::1"})
-        if parsed.scheme == "https" or is_loopback:
+        if parsed.scheme == "https" or is_loopback or uri in config.VAULT_OAUTH_EXTRA_REDIRECT_URIS:
             redirect_uris.append(uri)
 
     client_name = body.get("client_name")
